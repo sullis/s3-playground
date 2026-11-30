@@ -214,6 +214,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 ### BYOB (Bring your own bucket)
 - [Axiom BYOB](https://axiom.co/blog/bring-your-own-bucket)
 - [Bitdrift BYOB](https://blog.bitdrift.io/post/bring-your-own-bucket)
+- [Nuon: Bring Your Own … Blob Storage?](https://nuon.co/blog/bring-your-own-blob-storage/)
 
 ### S3 Multi Part Upload
 - [multipart upload](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-upload-object.html) guide
