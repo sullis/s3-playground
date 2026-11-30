@@ -274,6 +274,8 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 
 ### Tigris
 - [Building an S3 Competitor with Tigris CEO Ovais Tariq](https://www.youtube.com/watch?v=c5tGw1Z13uI) - The Database School Podcast
+- [Tigris Data - How S3 API compatibility lets you use any cloud](https://www.youtube.com/watch?v=yR89XaGYy5k) - Nuon
+- [FoundationDB, the Black Knight](https://www.youtube.com/watch?v=XNTdIE0eWxs) - Peter Boros, Tigris Data (The Linux Foundation)
 - [Append Only object storage](https://www.tigrisdata.com/blog/append-only-storage/)
 - [shadow buckets](https://www.tigrisdata.com/blog/shadow-bucket/)
 - [Dropbox completes acquisition of Tigris Data](https://blog.dropbox.com/topics/company/dropbox-completes-acquisition-of-tigris-data)
