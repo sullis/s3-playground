@@ -231,6 +231,9 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [software.amazon.awssdk.services.s3.S3Uri](https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/s3/S3Uri.html)
 - [S3 URI parsing](https://aws.amazon.com/blogs/devops/s3-uri-parsing-is-now-available-in-aws-sdk-for-java-2-x/)
 
+### AWS Emulator
+- [AWS Emulator documentation](https://docs.aws.amazon.com/emulator/)
+
 ### DuckDB
 - [DuckDB httpfs extension: S3 API support](https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api)
 
@@ -266,9 +269,11 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [Object Storage Is All You Need](https://www.youtube.com/watch?v=ei0wwTy6_G4) - Justin Cormack, Docker
 - [Object, Block, or File Storage](https://www.youtube.com/watch?v=QQgmaHqKRyY) -  Mitch Becker & Tom McDonald, Amazon Web Services (AWS)
 
-### Tigris Data object storage
+### Tigris
+- [Building an S3 Competitor with Tigris CEO Ovais Tariq](https://www.youtube.com/watch?v=c5tGw1Z13uI) - The Database School Podcast
 - [Append Only object storage](https://www.tigrisdata.com/blog/append-only-storage/)
 - [shadow buckets](https://www.tigrisdata.com/blog/shadow-bucket/)
+- [Dropbox completes acquisition of Tigris Data](https://blog.dropbox.com/topics/company/dropbox-completes-acquisition-of-tigris-data)
 
 ### Academic papers
 - [MIT: Building a Database on S3](https://web.archive.org/web/20231031074514/https://people.csail.mit.edu/kraska/pub/sigmod08-s3.pdf) (2008)
@@ -281,7 +286,8 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [s3grep](https://github.com/dacort/s3grep)
 - [s3sh](https://github.com/dacort/s3sh)
 
-## Tech Interviews
+### System Design
+- [Object Storage (BLOBs) Explained for System Design](https://www.youtube.com/watch?v=dEcQK4-pqiw) - Hayk Simonyan
 - [Object storage in system design interviews](https://www.youtube.com/watch?v=RvaMHMxHjp4) - Hello Interview
 
 # Contributing
