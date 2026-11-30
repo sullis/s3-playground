@@ -235,6 +235,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 
 ### AWS Emulator
 - [AWS Emulator documentation](https://docs.aws.amazon.com/emulator/)
+- [aws-emulator](https://github.com/aws/aws-emulator) - GitHub
 
 ### DuckDB
 - [DuckDB httpfs extension: S3 API support](https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api)
