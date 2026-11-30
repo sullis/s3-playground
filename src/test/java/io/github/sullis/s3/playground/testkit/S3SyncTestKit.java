@@ -169,15 +169,13 @@ public class S3SyncTestKit implements S3TestKit {
   @Override
   public String createNewBucket() throws Exception {
     final String bucketName = generateUniqueBucketName();
-    bucketsCreated.add(bucketName);
-
 
     CreateBucketRequest.Builder createBucketRequestBuilder = CreateBucketRequest.builder().bucket(bucketName);
 
-
-
     CreateBucketRequest createBucketRequest = createBucketRequestBuilder.build();
     CreateBucketResponse createBucketResponse = s3Client.createBucket(createBucketRequest);
+    // track only after creation succeeds, so cleanup never tries to delete a bucket that does not exist
+    bucketsCreated.add(bucketName);
     assertSuccess(createBucketResponse);
 
     assertBucketExists(bucketName);
@@ -199,7 +197,7 @@ public class S3SyncTestKit implements S3TestKit {
   @Override
   public void deleteBucket(final String bucketName) throws Exception {
     logger.info("deleteBucket: {}", bucketName);
-    for (S3Object s3Object : s3Client.listObjectsV2(request -> request.bucket(bucketName)).contents()) {
+    for (S3Object s3Object : s3Client.listObjectsV2Paginator(request -> request.bucket(bucketName)).contents()) {
       s3Client.deleteObject(request -> request.bucket(bucketName).key(s3Object.key()));
     }
     DeleteBucketResponse response = s3Client.deleteBucket(request -> request.bucket(bucketName));
@@ -305,8 +303,6 @@ public class S3SyncTestKit implements S3TestKit {
 
   @Override
   public void cleanup() throws Exception {
-    for (String bucketName : bucketsCreated) {
-       deleteBucket(bucketName);
-    }
+    deleteBuckets(bucketsCreated);
   }
 }

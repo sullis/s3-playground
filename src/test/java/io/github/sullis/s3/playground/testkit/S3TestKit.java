@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalUnit;
+import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,28 @@ public interface S3TestKit {
   void uploadMultiPartIntoBucket(String bucket, @Nullable StorageClass storageClass) throws Exception;
   void putObjectIntoBucket(String bucket, StorageClass storageClass) throws Exception;
   void cleanup() throws Exception;
+
+  /**
+   * Deletes every bucket, attempting all of them even if some fail. The first failure is thrown
+   * with any later failures attached as suppressed exceptions.
+   */
+  default void deleteBuckets(final Collection<String> bucketNames) throws Exception {
+    Exception failure = null;
+    for (String bucketName : bucketNames) {
+      try {
+        deleteBucket(bucketName);
+      } catch (Exception ex) {
+        if (failure == null) {
+          failure = ex;
+        } else {
+          failure.addSuppressed(ex);
+        }
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
+  }
 
   default @Nullable BucketLifecycleConfiguration createBucketExpiration(final int days) {
     if (days < 1) {

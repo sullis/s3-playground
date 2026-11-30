@@ -341,11 +341,12 @@ public class S3AsyncTestKit implements S3TestKit {
       throws ExecutionException, InterruptedException {
 
     final String bucketName = generateUniqueBucketName();
-    bucketsCreated.add(bucketName);
 
     CreateBucketRequest.Builder createBucketRequestBuilder = CreateBucketRequest.builder().bucket(bucketName);
     CreateBucketRequest createBucketRequest = createBucketRequestBuilder.build();
     CreateBucketResponse createBucketResponse = s3Client.createBucket(createBucketRequest).get();
+    // track only after creation succeeds, so cleanup never tries to delete a bucket that does not exist
+    bucketsCreated.add(bucketName);
     assertSuccess(createBucketResponse);
 
     BucketLifecycleConfiguration blConfig = createBucketExpiration(this.bucketExpirationDays);
@@ -371,21 +372,21 @@ public class S3AsyncTestKit implements S3TestKit {
   public void deleteBucket(final String bucketName)
       throws ExecutionException, InterruptedException {
     logger.info("deleteBucket: {}", bucketName);
-    ListObjectsV2Response listResponse = s3Client.listObjectsV2(request -> request.bucket(bucketName)).get();
-    for (S3Object s3Object : listResponse.contents()) {
-      s3Client.deleteObject(request -> request.bucket(bucketName).key(s3Object.key())).get();
-    }
+    String continuationToken = null;
+    do {
+      final String token = continuationToken;
+      ListObjectsV2Response listResponse =
+          s3Client.listObjectsV2(request -> request.bucket(bucketName).continuationToken(token)).get();
+      for (S3Object s3Object : listResponse.contents()) {
+        s3Client.deleteObject(request -> request.bucket(bucketName).key(s3Object.key())).get();
+      }
+      continuationToken = listResponse.nextContinuationToken();
+    } while (continuationToken != null);
     DeleteBucketResponse response = s3Client.deleteBucket(request -> request.bucket(bucketName)).get();
     assertSuccess(response);
   }
 
-  public void cleanup() {
-    for (String bucketName : bucketsCreated) {
-      try {
-        deleteBucket(bucketName);
-      } catch (Exception ex) {
-        throw new RuntimeException(ex);
-      }
-    }
+  public void cleanup() throws Exception {
+    deleteBuckets(bucketsCreated);
   }
 }

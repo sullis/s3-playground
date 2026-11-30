@@ -3,6 +3,7 @@ package io.github.sullis.s3.playground;
 import io.github.sullis.s3.playground.metrics.Slf4jPublisher;
 import io.github.sullis.s3.playground.testkit.S3AsyncTestKit;
 import io.github.sullis.s3.playground.testkit.S3SyncTestKit;
+import io.github.sullis.s3.playground.testkit.S3TestKit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -159,11 +160,7 @@ abstract class AbstractS3Test {
         s3ClientInfo.client,
         getBucketExpirationDays(),
         this.objectStorageProvider().supportsConditionalWrites());
-    try {
-      testkit.validate(storageClass);
-    } finally {
-      testkit.cleanup();
-    }
+    validateThenCleanup(testkit, storageClass);
   }
 
   @ParameterizedTest
@@ -174,10 +171,27 @@ abstract class AbstractS3Test {
         s3ClientInfo.client,
         getBucketExpirationDays(),
         this.objectStorageProvider().supportsConditionalWrites());
+    validateThenCleanup(testkit, storageClass);
+  }
+
+  /** Runs validate then cleanup; a cleanup failure never hides a validate failure (it is attached as suppressed). */
+  private static void validateThenCleanup(S3TestKit testkit, @Nullable StorageClass storageClass)
+      throws Exception {
+    Throwable primary = null;
     try {
       testkit.validate(storageClass);
+    } catch (Throwable t) {
+      primary = t;
+      throw t;
     } finally {
-      testkit.cleanup();
+      try {
+        testkit.cleanup();
+      } catch (Exception cleanupFailure) {
+        if (primary == null) {
+          throw cleanupFailure;
+        }
+        primary.addSuppressed(cleanupFailure);
+      }
     }
   }
 
