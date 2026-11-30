@@ -169,6 +169,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [The Rise of Object Store Architectures](https://www.linkedin.com/posts/tednaleid_the-rise-of-object-store-architectures-activity-7310822744076472322-uay-?utm_source=social_share_send&utm_medium=member_desktop_web&rcm=ACoAAABsl_wBt-O6pdpGoZIeFdwL4P2DQYZ_JqU)
   
 ### Video
+- [The Fastest Object Storage Client in the World](https://www.youtube.com/watch?v=NJrqmoNpVGg) - TigerBeetle
 - [Object Storage is all you need](https://www.youtube.com/watch?v=ei0wwTy6_G4) - Justin Cormack, KubeCon November 2024
 - [Building and Operating a Pretty Big Storage System (My Adventures in Amazon S3)](https://www.usenix.org/conference/fast23/presentation/warfield) - Andy Warfield @ FAST '23
 - [Reimplementing Apache Kafka with Golang and S3](https://www.youtube.com/watch?v=xgzmxe6cj6A) - Ryan Worl, WarpStream
