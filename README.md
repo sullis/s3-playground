@@ -54,6 +54,7 @@ mvn test -Dtest=S3LocalstackTest
 src/test/java/io/github/sullis/s3/playground/
 ├── AbstractS3Test.java          # Base test class with common functionality
 ├── S3AwsTest.java               # Tests for AWS S3
+├── S3AwsEmulatorTest.java       # Tests for AWS Emulator
 ├── S3LocalstackTest.java        # Tests for LocalStack
 ├── S3CephTest.java              # Tests for Ceph
 ├── S3GoogleCloudTest.java       # Tests for Google Cloud Storage
@@ -80,6 +81,7 @@ This project includes tests for the following S3-compatible storage providers:
 | Wasabi | `S3WasabiTest` | Real Wasabi credentials required |
 | Tigris Data | `S3TigrisTest` | Real Tigris credentials required |
 | Adobe S3Mock | `S3MockTest` | Testcontainers |
+| AWS Emulator | `S3AwsEmulatorTest` | Testcontainers |
 
 ## Learning Resources
 

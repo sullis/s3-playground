@@ -5,6 +5,7 @@ import io.github.sullis.s3.playground.testkit.S3AsyncTestKit;
 import io.github.sullis.s3.playground.testkit.S3SyncTestKit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.TestInstance;
@@ -14,6 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.http.SdkHttpClient;
+import software.amazon.awssdk.http.TlsTrustManagersProvider;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
 import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
@@ -28,11 +30,12 @@ import software.amazon.awssdk.services.s3.model.StorageClass;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractS3Test {
-  private static final List<SdkAsyncHttpClient.Builder<?>> ASYNC_HTTP_CLIENT_BUILDER_LIST =
-      List.of(NettyNioAsyncHttpClient.builder(), AwsCrtAsyncHttpClient.builder());
+  // Suppliers (not shared builder instances) so that per-provider TLS settings never leak between test classes.
+  private static final List<Supplier<SdkAsyncHttpClient.Builder<?>>> ASYNC_HTTP_CLIENT_BUILDER_LIST =
+      List.of(NettyNioAsyncHttpClient::builder, AwsCrtAsyncHttpClient::builder);
 
-  private static final List<SdkHttpClient.Builder<?>> SYNC_HTTP_CLIENT_BUILDER_LIST =
-      List.of(ApacheHttpClient.builder(), AwsCrtHttpClient.builder());
+  private static final List<Supplier<SdkHttpClient.Builder<?>>> SYNC_HTTP_CLIENT_BUILDER_LIST =
+      List.of(ApacheHttpClient::builder, AwsCrtHttpClient::builder);
 
   private final Logger logger = LoggerFactory.getLogger(getClass());
   private final MetricPublisher metricPublisher = createMetricPublisher();
@@ -60,8 +63,8 @@ abstract class AbstractS3Test {
   public List<S3AsyncClientInfo> s3AsyncClients() {
     List<S3AsyncClientInfo> result = new ArrayList<>();
     for (ObjectStorageProvider objectStorage : List.of(objectStorageProvider())) {
-      ASYNC_HTTP_CLIENT_BUILDER_LIST.forEach(httpClientBuilder -> {
-        var httpClient = httpClientBuilder.build();
+      ASYNC_HTTP_CLIENT_BUILDER_LIST.forEach(httpClientBuilderSupplier -> {
+        var httpClient = buildAsyncHttpClient(httpClientBuilderSupplier.get(), objectStorage);
         S3AsyncClient s3Client =
             (S3AsyncClient) objectStorage.configure(S3AsyncClient.builder()
                     .overrideConfiguration(c -> c.addMetricPublisher(metricPublisher))
@@ -83,8 +86,8 @@ abstract class AbstractS3Test {
   public List<S3ClientInfo> s3Clients() {
     List<S3ClientInfo> result = new ArrayList<>();
     for (ObjectStorageProvider objectStorageProvider : List.of(objectStorageProvider())) {
-      SYNC_HTTP_CLIENT_BUILDER_LIST.forEach(httpClientBuilder -> {
-        var httpClient = httpClientBuilder.build();
+      SYNC_HTTP_CLIENT_BUILDER_LIST.forEach(httpClientBuilderSupplier -> {
+        var httpClient = buildSyncHttpClient(httpClientBuilderSupplier.get(), objectStorageProvider);
         S3Client s3Client =
             (S3Client) objectStorageProvider.configure(S3Client.builder()
                 .overrideConfiguration(c -> c.addMetricPublisher(metricPublisher))
@@ -95,6 +98,37 @@ abstract class AbstractS3Test {
     }
 
     return result;
+  }
+
+  /**
+   * Hook: applies the provider's custom TLS trust settings (if any) to the HTTP client builder.
+   * Netty and Apache take the provider's trust managers directly. The CRT HTTP clients cannot take a
+   * Java trust manager, so they are switched to the JVM trust store system properties instead.
+   */
+  private static SdkAsyncHttpClient buildAsyncHttpClient(SdkAsyncHttpClient.Builder<?> builder,
+                                                         ObjectStorageProvider provider) {
+    TlsTrustManagersProvider trustManagers = provider.tlsTrustManagersProvider();
+    if (trustManagers != null) {
+      if (builder instanceof NettyNioAsyncHttpClient.Builder netty) {
+        netty.tlsTrustManagersProvider(trustManagers);
+      } else if (builder instanceof AwsCrtAsyncHttpClient.Builder crt) {
+        crt.useTrustStoreSystemProperties(true);
+      }
+    }
+    return builder.build();
+  }
+
+  private static SdkHttpClient buildSyncHttpClient(SdkHttpClient.Builder<?> builder,
+                                                   ObjectStorageProvider provider) {
+    TlsTrustManagersProvider trustManagers = provider.tlsTrustManagersProvider();
+    if (trustManagers != null) {
+      if (builder instanceof ApacheHttpClient.Builder apache) {
+        apache.tlsTrustManagersProvider(trustManagers);
+      } else if (builder instanceof AwsCrtHttpClient.Builder crt) {
+        crt.useTrustStoreSystemProperties(true);
+      }
+    }
+    return builder.build();
   }
 
   private Stream<Arguments> s3AsyncClientArguments() {

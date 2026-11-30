@@ -2,12 +2,14 @@ package io.github.sullis.s3.playground;
 
 import com.adobe.testing.s3mock.testcontainers.S3MockContainer;
 import java.net.URI;
+import org.jspecify.annotations.Nullable;
 import org.testcontainers.containers.CephContainer;
 import org.testcontainers.containers.localstack.LocalStackContainer;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
+import software.amazon.awssdk.http.TlsTrustManagersProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3CrtAsyncClientBuilder;
 
@@ -18,6 +20,9 @@ public interface ObjectStorageProvider {
   default boolean isLocal() { return false; }
   default boolean supportsBucketExpiration() { return true; }
   default boolean supportsConditionalWrites() { return true; }
+
+  /** Custom TLS trust for providers that use a private CA; {@code null} means use the default trust store. */
+  default @Nullable TlsTrustManagersProvider tlsTrustManagersProvider() { return null; }
 
 
   class Localstack implements ObjectStorageProvider {
@@ -281,6 +286,61 @@ public interface ObjectStorageProvider {
 
     @Override
     public boolean supportsConditionalWrites() { return false; }
+  }
+
+
+  /*
+
+     AWS Emulator
+     https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html
+
+   */
+  class AwsEmulator implements ObjectStorageProvider {
+    private final AwsEmulatorContainer container;
+    private final AwsCredentialsProvider awsCredentialsProvider;
+    private final Region awsRegion;
+
+    public AwsEmulator(AwsEmulatorContainer container) {
+      if (!container.isRunning()) {
+        throw new IllegalStateException("container is not running");
+      }
+      this.container = container;
+      this.awsCredentialsProvider = StaticCredentialsProvider.create(
+          AwsBasicCredentials.create(container.getAccessKey(), container.getSecretKey())
+      );
+      this.awsRegion = Region.of(container.getRegion());
+    }
+
+    @Override
+    public S3CrtAsyncClientBuilder configure(S3CrtAsyncClientBuilder builder) {
+      // The S3 CRT client can only trust the emulator's private CA by disabling verification (local emulator only).
+      return builder.endpointOverride(container.getEndpoint())
+          .credentialsProvider(awsCredentialsProvider)
+          .region(awsRegion)
+          .httpConfiguration(http -> http.trustAllCertificatesEnabled(true));
+    }
+
+    @Override
+    public AwsClientBuilder<?, ?> configure(AwsClientBuilder<?, ?> builder) {
+      return builder.endpointOverride(container.getEndpoint())
+          .credentialsProvider(awsCredentialsProvider)
+          .region(awsRegion);
+    }
+
+    @Override
+    public @Nullable TlsTrustManagersProvider tlsTrustManagersProvider() {
+      return () -> container.getTrustManagerFactory().getTrustManagers();
+    }
+
+    @Override
+    public boolean isLocal() {
+      return true;
+    }
+
+    @Override
+    public String toString() {
+      return this.getClass().getSimpleName();
+    }
   }
 
 }
