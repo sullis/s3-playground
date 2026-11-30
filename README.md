@@ -196,6 +196,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [LinkedIn Ambry](https://github.com/linkedin/ambry)
 - [s3fs-fuse](https://github.com/s3fs-fuse/s3fs-fuse)
 - [slatedb](https://github.com/slatedb/slatedb)
+- [anyblob](https://github.com/durner/anyblob)
 
 ### Benchmarks
 - [warp](https://github.com/minio/warp) - s3 benchmarking tool
@@ -229,6 +230,9 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 ### Java AWS SDK
 - [software.amazon.awssdk.services.s3.S3Uri](https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/s3/S3Uri.html)
 - [S3 URI parsing](https://aws.amazon.com/blogs/devops/s3-uri-parsing-is-now-available-in-aws-sdk-for-java-2-x/)
+
+### DuckDB
+- [DuckDB httpfs extension: S3 API support](https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api)
 
 ### Minio alternatives
 - [minio alternatives](https://www.infoq.com/news/2025/12/minio-s3-api-alternatives/)
@@ -268,6 +272,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 
 ### Academic papers
 - [MIT: Building a Database on S3](https://web.archive.org/web/20231031074514/https://people.csail.mit.edu/kraska/pub/sigmod08-s3.pdf) (2008)
+- [Exploiting Cloud Object Storage for High-Performance Analytics](https://www.vldb.org/pvldb/vol16/p2769-durner.pdf) - Durner, Leis, Neumann (VLDB 2023)
 
 ### Gradle plugins
 - [object-store-cache-plugin](https://github.com/craigatk/object-store-cache-plugin)
