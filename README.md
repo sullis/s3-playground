@@ -146,6 +146,8 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 - [DB on object storage](https://resources.min.io/october-24-newsletter-sg/databases-on-object-storage)
 
 ### SlateDb
+- [slatedb.io](https://slatedb.io)
+- [SlateDB - Object native LSM tree](https://www.youtube.com/watch?v=KEtVKZMPY0Q) - Nuon
 - [SlateDB and S3](https://slatedb.io/docs/tutorials/s3/)
 - [Internals of SlateDB](https://www.youtube.com/watch?v=gcTRXZeKbNg)
 
