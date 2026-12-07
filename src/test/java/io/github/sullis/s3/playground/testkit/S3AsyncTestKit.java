@@ -13,7 +13,7 @@ import org.assertj.core.util.Files;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.ResponseBytes;
-import software.amazon.awssdk.core.SdkResponse;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
@@ -52,42 +52,31 @@ import software.amazon.awssdk.transfer.s3.model.Upload;
 import software.amazon.awssdk.transfer.s3.progress.LoggingTransferListener;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Fail.fail;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import org.jspecify.annotations.Nullable;
 
 
-public class S3AsyncTestKit implements S3TestKit {
-  private static final int PART_SIZE = 5 * 1024 * 1024;
-  private static final int NUM_PARTS = 3;
-  private static final long EXPECTED_OBJECT_SIZE = NUM_PARTS * PART_SIZE;
-
+public class S3AsyncTestKit extends AbstractS3TestKit {
   private static final Logger logger = LoggerFactory.getLogger(S3AsyncTestKit.class);
 
-  private List<String> bucketsCreated = new ArrayList<>();
   private final S3AsyncClient s3Client;
-  private final int bucketExpirationDays;
-  private final boolean exerciseConditionalWrites;
 
   public S3AsyncTestKit(final S3AsyncClient s3Client,
       final int bucketExpirationDays,
       final boolean exerciseConditionalWrites) {
+    super(bucketExpirationDays, exerciseConditionalWrites);
     this.s3Client = s3Client;
-    this.bucketExpirationDays = bucketExpirationDays;
-    this.exerciseConditionalWrites = exerciseConditionalWrites;
   }
 
-  public void validate(@Nullable StorageClass storageClass)
-      throws Exception {
-    logger.info("validate S3AsyncClient: storageClass={}", storageClass);
-    final String bucket = createNewBucket();
-    putObjectIntoBucket(bucket, storageClass);
-    uploadMultiPartIntoBucket(bucket, storageClass);
+  @Override
+  protected String clientName() {
+    return "S3AsyncClient";
+  }
+
+  @Override
+  protected void validateClientSpecific(@Nullable StorageClass storageClass) throws Exception {
     exerciseTransferManager(storageClass);
-    if (exerciseConditionalWrites) {
-      exerciseConditionalWrite(bucket);
-    }
   }
 
   @Override
@@ -153,16 +142,7 @@ public class S3AsyncTestKit implements S3TestKit {
 
     ListObjectsV2Request listObjectsV2Request = ListObjectsV2Request.builder().bucket(bucket).build();
     ListObjectsV2Response listObjectsV2Response = s3Client.listObjectsV2(listObjectsV2Request).get();
-    assertSuccess(listObjectsV2Response);
-    List<S3Object> s3Objects = listObjectsV2Response.contents()
-        .stream()
-        .filter(obj -> obj.key().equals(key))
-        .toList();
-    assertThat(s3Objects).hasSize(1);
-    S3Object s3Object = s3Objects.get(0);
-    assertThat(s3Object.key()).isEqualTo(key);
-    assertThat(s3Object.eTag()).isNotNull();
-    assertThat(s3Object.size()).isEqualTo(EXPECTED_OBJECT_SIZE);
+    assertMultipartObjectListed(listObjectsV2Response, key);
   }
 
   @Override
@@ -186,85 +166,26 @@ public class S3AsyncTestKit implements S3TestKit {
     assertThat(responseBytes.asUtf8String()).isEqualTo(data);
   }
 
-  public void exerciseConditionalWrite(final String bucket) throws Exception {
-    if (logger.isInfoEnabled()) {
-      logger.info("exerciseConditionalWrite: {}", s3Client.getClass().getSimpleName());
-    }
+  @Override
+  protected PutObjectResponse putString(final PutObjectRequest request, final String body) throws Exception {
+    return s3Client.putObject(request, AsyncRequestBody.fromString(body)).get();
+  }
 
-    /* August 2024:
+  @Override
+  protected S3Exception putStringExpectingFailure(final PutObjectRequest request, final String body) {
+    final Throwable thrown = catchThrowable(() -> s3Client.putObject(request, AsyncRequestBody.fromString(body)).get());
+    assertThat(thrown).isInstanceOf(ExecutionException.class).hasCauseInstanceOf(S3Exception.class);
+    return (S3Exception) thrown.getCause();
+  }
 
-       https://aws.amazon.com/about-aws/whats-new/2024/08/amazon-s3-conditional-writes/
-
-    */
-
-    final String key = "test-key-" + UUID.randomUUID().toString();
-    for (int i = 0; i < 5; i++) {
-      final String payload = "test-payload-" + i;
-      PutObjectRequest request = PutObjectRequest.builder()
-          .bucket(bucket)
-          .key(key)
-          .ifNoneMatch("*")
-          .build();
-      AsyncRequestBody body = AsyncRequestBody.fromString(payload);
-      if (i == 0) {
-        PutObjectResponse response = s3Client.putObject(request, body).get();
-        assertSuccess(response);
-      } else {
-        assertThatThrownBy(() -> {
-          s3Client.putObject(request, body).get();
-        }).isInstanceOf(ExecutionException.class)
-          .hasCauseInstanceOf(S3Exception.class)
-          .hasMessageContaining("Service: S3, Status Code: 412")
-          .hasMessageContaining("At least one of the pre-conditions you specified did not hold");
-      }
-    }
-
-    var getResponse = s3Client.getObject(
+  @Override
+  protected ObjectContent getContent(final String bucket, final String key) throws Exception {
+    ResponseInputStream<GetObjectResponse> stream = s3Client.getObject(
         request -> request.bucket(bucket).key(key),
         AsyncResponseTransformer.toBlockingInputStream()).get();
-    String responseBody = new String(getResponse.readAllBytes(), StandardCharsets.UTF_8);
-    assertThat(responseBody).isEqualTo("test-payload-0");
-
-    final String bogusETag = UUID.randomUUID().toString();
-
-    try {
-      s3Client.putObject(
-          PutObjectRequest.builder()
-                .bucket(bucket)
-                .key(key)
-                .ifMatch(bogusETag)
-                .build(),
-          AsyncRequestBody.fromString("with-invalid-etag")).get();
-      fail("No exception thrown. What?");
-    } catch (Exception exception) {
-      // expected exception
-      S3Exception s3Exception = (S3Exception) exception.getCause();
-      assertThat(s3Exception.statusCode()).isEqualTo(412);
-      assertThat(s3Exception.getMessage())
-          .contains("At least one of the pre-conditions you specified did not hold");
+    try (stream) {
+      return new ObjectContent(new String(stream.readAllBytes(), StandardCharsets.UTF_8), stream.response().eTag());
     }
-
-    getResponse = s3Client.getObject(
-        request -> request.bucket(bucket).key(key),
-        AsyncResponseTransformer.toBlockingInputStream()).get();
-
-    responseBody = new String(getResponse.readAllBytes(), StandardCharsets.UTF_8);
-    assertThat(responseBody).isEqualTo("test-payload-0");
-
-    s3Client.putObject(
-        PutObjectRequest.builder()
-            .bucket(bucket)
-            .key(key)
-            .ifMatch(getResponse.response().eTag())
-            .build(),
-        AsyncRequestBody.fromString("with-valid-etag")).get();
-
-    getResponse = s3Client.getObject(
-        request -> request.bucket(bucket).key(key),
-        AsyncResponseTransformer.toBlockingInputStream()).get();
-
-    responseBody = new String(getResponse.readAllBytes(), StandardCharsets.UTF_8);
-    assertThat(responseBody).isEqualTo("with-valid-etag");
   }
 
   public void exerciseTransferManager(@Nullable StorageClass storageClass)
@@ -320,6 +241,7 @@ public class S3AsyncTestKit implements S3TestKit {
     }
   }
 
+  @Override
   public void assertBucketExists(final String bucketName)
       throws ExecutionException, InterruptedException {
     Bucket bucket = s3Client.listBuckets().get().buckets().stream().filter(b -> b.name().equals(bucketName)).findFirst().get();
@@ -330,6 +252,7 @@ public class S3AsyncTestKit implements S3TestKit {
     assertSuccess(headBucketResponse);
   }
 
+  @Override
   public void assertKeyExists(final String bucketName, final String key) throws Exception {
     HeadObjectResponse headBucketResponse = s3Client.headObject(request -> request.bucket(bucketName).key(key)).get();
     assertSuccess(headBucketResponse);
@@ -337,38 +260,22 @@ public class S3AsyncTestKit implements S3TestKit {
     assertThat(headBucketResponse.contentLength()).isGreaterThan(0);
   }
 
-  public String createNewBucket()
-      throws ExecutionException, InterruptedException {
-
-    final String bucketName = generateUniqueBucketName();
-
-    CreateBucketRequest.Builder createBucketRequestBuilder = CreateBucketRequest.builder().bucket(bucketName);
-    CreateBucketRequest createBucketRequest = createBucketRequestBuilder.build();
-    CreateBucketResponse createBucketResponse = s3Client.createBucket(createBucketRequest).get();
-    // track only after creation succeeds, so cleanup never tries to delete a bucket that does not exist
-    bucketsCreated.add(bucketName);
-    assertSuccess(createBucketResponse);
-
-    BucketLifecycleConfiguration blConfig = createBucketExpiration(this.bucketExpirationDays);
-    if (blConfig != null) {
-      PutBucketLifecycleConfigurationResponse
-          response = s3Client.putBucketLifecycleConfiguration(
-          PutBucketLifecycleConfigurationRequest.builder()
-              .bucket(bucketName)
-              .lifecycleConfiguration(blConfig)
-              .build()).get();
-      assertSuccess(response);
-    }
-
-    assertBucketExists(bucketName);
-
-    return bucketName;
+  @Override
+  protected CreateBucketResponse createBucket(final String bucketName) throws Exception {
+    return s3Client.createBucket(CreateBucketRequest.builder().bucket(bucketName).build()).get();
   }
 
-  private static void assertSuccess(final SdkResponse sdkResponse) {
-    assertThat(sdkResponse.sdkHttpResponse().isSuccessful()).isTrue();
+  @Override
+  protected PutBucketLifecycleConfigurationResponse putLifecycleConfiguration(
+      final String bucketName, final BucketLifecycleConfiguration configuration) throws Exception {
+    return s3Client.putBucketLifecycleConfiguration(
+        PutBucketLifecycleConfigurationRequest.builder()
+            .bucket(bucketName)
+            .lifecycleConfiguration(configuration)
+            .build()).get();
   }
 
+  @Override
   public void deleteBucket(final String bucketName)
       throws ExecutionException, InterruptedException {
     logger.info("deleteBucket: {}", bucketName);
@@ -384,9 +291,5 @@ public class S3AsyncTestKit implements S3TestKit {
     } while (continuationToken != null);
     DeleteBucketResponse response = s3Client.deleteBucket(request -> request.bucket(bucketName)).get();
     assertSuccess(response);
-  }
-
-  public void cleanup() throws Exception {
-    deleteBuckets(bucketsCreated);
   }
 }
