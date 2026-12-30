@@ -248,6 +248,7 @@ Below is a curated collection of resources about Amazon S3 and object storage sy
 
 ### Articles
 - [Amazon S3 Files](https://aws.amazon.com/s3/features/files/)
+- [S3 Files deep dive](https://archil.com/post/s3-files-deep-dive) - Archil
 - [Operational Benefits of Databases Built on Object Storage](https://blog.colinbreck.com/operational-benefits-of-databases-built-on-object-storage/) - Colin Breck
 - [Why We Built Another Object Storage](https://fractalbits.com/blog/why-we-built-another-object-storage/)
 - [Garbage collection of Object Storage](https://www.warpstream.com/blog/taking-out-the-trash-garbage-collection-of-object-storage-at-massive-scale)
